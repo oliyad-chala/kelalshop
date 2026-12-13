@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { usePathname } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 
 type Message = {
@@ -80,6 +81,7 @@ function TypingBotMessage({ content, isNew }: { content: string; isNew: boolean 
 }
 
 export function SupportWidget() {
+  const pathname = usePathname()
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -171,6 +173,11 @@ export function SupportWidget() {
   }
 
   const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); sendMessage(input) }
+
+  // Hide the floating AI helper inside dashboard chat screens so it doesn't overlap the send button
+  if (pathname?.startsWith('/dashboard/chat')) {
+    return null
+  }
 
   return (
     <>
