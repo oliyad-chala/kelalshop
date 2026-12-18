@@ -19,6 +19,8 @@ import type { ProductWithDetails } from '@/types/app.types'
 import { getActiveCampaignOffer, resolveDisplayPrice } from '@/lib/utils/campaign-pricing'
 import { ProductJsonLd } from '@/components/seo/ProductJsonLd'
 
+export const dynamic = 'force-dynamic'
+
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
 
@@ -212,6 +214,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
              <ProductGallery
                images={product.product_images || []}
                productName={product.name}
+               productId={product.id}
                isSold={product.is_available === false}
              />
           </div>
@@ -257,7 +260,10 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
             </div>
             
             {/* Dynamic Attributes / Specifications */}
-            {product.attributes && Object.keys(product.attributes).length > 0 && (
+            {product.attributes &&
+              Object.keys(product.attributes).some(
+                (key) => !['price_type', 'contact_phone'].includes(key.toLowerCase())
+              ) && (
               <div className="mb-6 bg-slate-50 rounded-2xl border border-slate-100 p-5">
                 <h3 className="text-sm font-bold text-navy-900 mb-4 flex items-center gap-2">
                   <svg className="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -266,7 +272,9 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
                   Specifications
                 </h3>
                 <dl className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-4">
-                  {Object.entries(product.attributes).map(([key, value]) => (
+                  {Object.entries(product.attributes)
+                    .filter(([key]) => !['price_type', 'contact_phone'].includes(key.toLowerCase()))
+                    .map(([key, value]) => (
                     <div key={key} className="flex flex-col border-b border-slate-200/60 pb-2">
                       <dt className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">{key}</dt>
                       <dd className="text-sm font-medium text-navy-900">{value as string}</dd>
@@ -297,67 +305,143 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
             )}
             
             {/* Shopper Card Summary */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-6">
-               <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">Imported By</h4>
-               <Link href={`/shoppers/${product.shopper_id || 'mock'}`} className="flex items-center gap-3 group">
-                  <Avatar src={product.profiles?.avatar_url} name={product.profiles?.full_name || 'Shopper'} size="md" />
-                  <div className="flex-1">
-                     <div className="text-sm font-bold text-navy-900 group-hover:text-amber-600 transition-colors">
-                        {product.profiles?.full_name || 'Verified Shopper'}
-                     </div>
-                     <div className="flex items-center gap-2 mt-0.5">
-                        <ShopperBadge status={product.shopper_profiles?.verification_status || 'unverified'} showText={false} />
-                        {(product.profiles?.trust_score > 0 || product.shopper_profiles?.trust_score > 0) && (
-                          <span className="text-[11px] font-bold text-amber-600 flex items-center gap-0.5">
-                            {getRatingStars(product.profiles?.trust_score || product.shopper_profiles?.trust_score)} 
-                            {formatRating(product.profiles?.trust_score || product.shopper_profiles?.trust_score)}
-                          </span>
-                        )}
-                     </div>
+            {(() => {
+              const externalSellerName =
+                typeof product.external_seller_name === 'string' &&
+                product.external_seller_name.trim()
+                  ? product.external_seller_name.trim()
+                  : null
+              const displaySellerName =
+                externalSellerName || product.profiles?.full_name || 'Verified Shopper'
+              const displaySellerPhone = user
+                ? externalSellerName
+                  ? product.contact_phone || product.attributes?.contact_phone || null
+                  : product.contact_phone ||
+                    product.attributes?.contact_phone ||
+                    product.profiles?.phone ||
+                    null
+                : null
+
+              return (
+                <>
+                  <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 mb-6">
+                    <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-3">
+                      {externalSellerName ? 'Sold By' : 'Imported By'}
+                    </h4>
+                    {externalSellerName ? (
+                      <div className="flex items-center gap-3">
+                        <Avatar src={null} name={externalSellerName} size="md" />
+                        <div className="flex-1">
+                          <div className="text-sm font-bold text-navy-900">
+                            {externalSellerName}
+                          </div>
+                          <div className="text-[11px] font-medium text-slate-500 mt-0.5">
+                            External Seller · Contact via Show Contact
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <Link
+                        href={`/shoppers/${product.shopper_id || 'mock'}`}
+                        className="flex items-center gap-3 group"
+                      >
+                        <Avatar
+                          src={product.profiles?.avatar_url}
+                          name={product.profiles?.full_name || 'Shopper'}
+                          size="md"
+                        />
+                        <div className="flex-1">
+                          <div className="text-sm font-bold text-navy-900 group-hover:text-amber-600 transition-colors">
+                            {product.profiles?.full_name || 'Verified Shopper'}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <ShopperBadge
+                              status={product.shopper_profiles?.verification_status || 'unverified'}
+                              showText={false}
+                            />
+                            {(product.profiles?.trust_score > 0 ||
+                              product.shopper_profiles?.trust_score > 0) && (
+                              <span className="text-[11px] font-bold text-amber-600 flex items-center gap-0.5">
+                                {getRatingStars(
+                                  product.profiles?.trust_score ||
+                                    product.shopper_profiles?.trust_score
+                                )}{' '}
+                                {formatRating(
+                                  product.profiles?.trust_score ||
+                                    product.shopper_profiles?.trust_score
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </Link>
+                    )}
                   </div>
-               </Link>
-            </div>
 
-            <div className="flex flex-col gap-2 mt-auto">
-              {/* Client Component for cart/buy actions */}
-              <BuyButton 
-                product={{
-                  id: product.id,
-                  name: product.name,
-                  price: resolvedPrice.price,
-                  stock: product.stock ?? 99,
-                  is_available: product.is_available,
-                  image: primaryImage,
-                  shopperName: product.profiles?.full_name || 'Shopper',
-                  shopperId: product.shopper_id || 'mock',
-                  isOnCall: isPriceOnCall(product),
-                  attributes: product.attributes,
-                }}
-                seller={{
-                  id: product.shopper_id || 'mock',
-                  name: product.profiles?.full_name || 'Verified Shopper',
-                  phone: product.profiles?.phone || null,
-                  avatarUrl: product.profiles?.avatar_url || null,
-                  location: product.location || product.profiles?.location || null,
-                  verificationStatus: product.shopper_profiles?.verification_status || 'verified',
-                }}
-                currentUserId={user?.id}
-              />
+                  <div className="flex flex-col gap-2 mt-auto">
+                    {/* Client Component for cart/buy actions */}
+                    <BuyButton
+                      product={{
+                        id: product.id,
+                        name: product.name,
+                        price: resolvedPrice.price,
+                        stock: product.stock ?? 99,
+                        is_available: product.is_available,
+                        image: primaryImage,
+                        shopperName: displaySellerName,
+                        shopperId: product.shopper_id || 'mock',
+                        isOnCall: isPriceOnCall(product),
+                        attributes: product.attributes,
+                      }}
+                      seller={{
+                        id: product.shopper_id || 'mock',
+                        name: displaySellerName,
+                        phone: displaySellerPhone,
+                        avatarUrl: externalSellerName
+                          ? null
+                          : product.profiles?.avatar_url || null,
+                        location:
+                          product.location ||
+                          (externalSellerName ? null : product.profiles?.location || null),
+                        verificationStatus: externalSellerName
+                          ? 'unverified'
+                          : product.shopper_profiles?.verification_status || 'verified',
+                      }}
+                      currentUserId={user?.id}
+                      isExternalSeller={Boolean(externalSellerName)}
+                    />
 
-              <Link
-                href={user
-                  ? `/dashboard/chat/dm/${product.shopper_id}`
-                  : `/auth/login?redirectTo=${encodeURIComponent(`/products/${product.id}`)}`}
-                className="flex items-center justify-center gap-2 w-full rounded-2xl border-2 border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-navy-900 hover:border-amber-400 hover:text-amber-600 transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-                </svg>
-                Message Shopper
-              </Link>
+                    {!externalSellerName && (
+                      <Link
+                        href={
+                          user
+                            ? `/dashboard/chat/dm/${product.shopper_id}`
+                            : `/auth/login?redirectTo=${encodeURIComponent(`/products/${product.id}`)}`
+                        }
+                        className="flex items-center justify-center gap-2 w-full rounded-2xl border-2 border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-navy-900 hover:border-amber-400 hover:text-amber-600 transition-colors"
+                      >
+                        <svg
+                          className="w-4 h-4"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={2}
+                            d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+                          />
+                        </svg>
+                        Message Shopper
+                      </Link>
+                    )}
 
-              <ProductShareBar productName={product.name} productId={product.id} />
-            </div>
+                    <ProductShareBar productName={product.name} productId={product.id} />
+                  </div>
+                </>
+              )
+            })()}
           </div>
         </div>
 

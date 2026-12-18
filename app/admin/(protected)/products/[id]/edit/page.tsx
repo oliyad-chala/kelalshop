@@ -2,7 +2,10 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { EditProductForm } from '@/components/products/EditProductForm'
-import { adminUpdateProduct } from '@/lib/actions/admin'
+import { AdminExternalSellerCard } from '@/components/admin/AdminExternalSellerCard'
+import { adminUpdateProduct, adminUpdateProductSellerContact } from '@/lib/actions/admin'
+
+export const dynamic = 'force-dynamic'
 
 export const metadata = {
   title: 'Edit Product | Admin',
@@ -32,6 +35,7 @@ export default async function AdminEditProductPage({ params }: { params: Promise
     .order('name')
 
   const boundAction = adminUpdateProduct.bind(null, id)
+  const boundSellerAction = adminUpdateProductSellerContact.bind(null, id)
 
   return (
     <div className="fade-in max-w-4xl">
@@ -41,6 +45,12 @@ export default async function AdminEditProductPage({ params }: { params: Promise
           <p className="section-subtitle">Modify product details as an administrator.</p>
         </div>
       </div>
+
+      <AdminExternalSellerCard
+        initialSellerName={(product as { external_seller_name?: string | null }).external_seller_name ?? null}
+        initialContactPhone={(product as { contact_phone?: string | null }).contact_phone ?? null}
+        action={boundSellerAction}
+      />
       
       {/* 
         We use the same EditProductForm, but it looks a bit "shopper-themed".

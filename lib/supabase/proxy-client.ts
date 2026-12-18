@@ -180,6 +180,7 @@ export async function updateSession(request: NextRequest) {
         'https://googleusercontent.com',
         'https://*.pinimg.com',
         'https://images.unsplash.com',
+        'https://*.jijistatic.com',
       ].filter(Boolean).join(' '),
       connectSrc,
       frameSrc,

@@ -30,9 +30,15 @@ export function HomeProductCard({ product, discount, endsAt }: HomeProductCardPr
   const isSold = product.is_available === false
   const isOnCall = isPriceOnCall(product)
 
-  const primaryImage =
+  const rawPrimaryImage =
     product.product_images?.find((img) => img.is_primary)?.url ||
     product.product_images?.[0]?.url
+  const primaryImage =
+    rawPrimaryImage &&
+    rawPrimaryImage.startsWith('https://') &&
+    rawPrimaryImage.toLowerCase().includes('jijistatic.com')
+      ? `/api/products/image?productId=${encodeURIComponent(product.id)}&url=${encodeURIComponent(rawPrimaryImage)}`
+      : rawPrimaryImage
 
   const discountedPrice = product.price
   const originalPrice = discount

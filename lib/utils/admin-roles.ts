@@ -11,10 +11,11 @@ export function isAdminRole(role: string | null | undefined): role is 'admin' {
   return role === 'admin'
 }
 
-const ADMIN_ONLY_EXACT_PATHS = ['/admin/settings', '/admin/staff', '/admin/promotions/new', '/admin/disputes', '/admin/notifications', '/admin/activity-logs']
+const ADMIN_ONLY_EXACT_PATHS = ['/admin/settings', '/admin/staff', '/admin/promotions/new', '/admin/disputes', '/admin/notifications', '/admin/activity-logs', '/admin/jiji-import']
 
 export function isAdminOnlyPath(pathname: string): boolean {
   if (ADMIN_ONLY_EXACT_PATHS.includes(pathname)) return true
+  if (pathname.startsWith('/admin/jiji-import/')) return true
   // Block promotion detail/edit routes: /admin/promotions/[id] and /admin/promotions/[id]/edit
   if (/^\/admin\/promotions\/[^/]+(\/edit)?$/.test(pathname)) return true
   return false

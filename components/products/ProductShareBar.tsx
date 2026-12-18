@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Share2, Check, Copy } from 'lucide-react'
 
 interface ProductShareBarProps {
@@ -8,18 +8,19 @@ interface ProductShareBarProps {
   productId: string
 }
 
+const emptySubscribe = () => () => {}
+
 export function ProductShareBar({ productName, productId }: ProductShareBarProps) {
   const [copied, setCopied] = useState(false)
-
-  const getShareUrl = () => {
-    if (typeof window !== 'undefined') {
-      return `${window.location.origin}/products/${productId}`
-    }
-    return `https://kelalshop.com/products/${productId}`
-  }
+  const shareOrigin = useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.origin,
+    () => 'https://kelalshop.com'
+  )
+  const shareUrl = `${shareOrigin}/products/${productId}`
 
   const handleCopy = async () => {
-    const url = getShareUrl()
+    const url = shareUrl
     try {
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(url)
@@ -38,7 +39,6 @@ export function ProductShareBar({ productName, productId }: ProductShareBarProps
     }
   }
 
-  const shareUrl = getShareUrl()
   const telegramText = `Check out "${productName}" on KelalShop!`
   const telegramHref = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(telegramText)}`
   const whatsappHref = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${telegramText} ${shareUrl}`)}`

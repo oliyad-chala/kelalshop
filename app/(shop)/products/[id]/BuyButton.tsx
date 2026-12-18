@@ -24,9 +24,15 @@ interface BuyButtonProps {
     verificationStatus?: string | null
   }
   currentUserId?: string | null
+  isExternalSeller?: boolean
 }
 
-export function BuyButton({ product, seller, currentUserId }: BuyButtonProps) {
+export function BuyButton({
+  product,
+  seller,
+  currentUserId,
+  isExternalSeller = false,
+}: BuyButtonProps) {
   const router = useRouter()
   const { addItem, openCart } = useCart()
   const [loadingCart, setLoadingCart] = useState(false)
@@ -135,7 +141,7 @@ export function BuyButton({ product, seller, currentUserId }: BuyButtonProps) {
       </div>
 
       {/* Direct Deal Rating Button */}
-      {sellerId && sellerId !== 'mock' && sellerId !== userId && (
+      {!isExternalSeller && sellerId && sellerId !== 'mock' && sellerId !== userId && (
         <button
           type="button"
           onClick={() => {
@@ -169,9 +175,10 @@ export function BuyButton({ product, seller, currentUserId }: BuyButtonProps) {
         }}
         isSold={isSold}
         currentUserId={currentUserId}
+        isExternalSeller={isExternalSeller}
       />
 
-      {sellerId && sellerId !== 'mock' && (
+      {!isExternalSeller && sellerId && sellerId !== 'mock' && (
         <ReviewShopperModal
           isOpen={isReviewOpen}
           onClose={() => setIsReviewOpen(false)}

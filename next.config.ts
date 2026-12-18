@@ -20,6 +20,13 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
+      {
+        // Jiji Ethiopia static images (only shown when explicitly approved by admin)
+        protocol: 'https',
+        hostname: '*.jijistatic.com',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
   experimental: {

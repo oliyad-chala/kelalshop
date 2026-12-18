@@ -8,10 +8,18 @@ import { SoldWatermark } from '@/components/products/SoldWatermark'
 interface ProductGalleryProps {
   images: { url: string; is_primary?: boolean }[]
   productName: string
+  productId?: string
   isSold?: boolean
 }
 
-export function ProductGallery({ images, productName, isSold = false }: ProductGalleryProps) {
+function resolveProductImageSrc(url: string, productId?: string): string {
+  if (productId && url.startsWith('https://') && url.toLowerCase().includes('jijistatic.com')) {
+    return `/api/products/image?productId=${encodeURIComponent(productId)}&url=${encodeURIComponent(url)}`
+  }
+  return url
+}
+
+export function ProductGallery({ images, productName, productId, isSold = false }: ProductGalleryProps) {
   // Sort to put primary image first
   const sortedImages = [...images].sort((a, b) => {
     if (a.is_primary) return -1
@@ -19,10 +27,11 @@ export function ProductGallery({ images, productName, isSold = false }: ProductG
     return 0
   })
 
-  // Extract URLs
-  const imageUrls = sortedImages.map((img) => img.url)
+  // Extract URLs (routing Jiji external URLs through verified product image proxy)
+  const imageUrls = sortedImages.map((img) => resolveProductImageSrc(img.url, productId))
   const [activeIndex, setActiveIndex] = useState(0)
   const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [failedIndices, setFailedIndices] = useState<Set<number>>(new Set())
 
   const showThumbnails = imageUrls.length > 1
 
@@ -171,6 +180,7 @@ export function ProductGallery({ images, productName, isSold = false }: ProductG
                 src={url}
                 alt={`${productName} thumbnail ${idx + 1}`}
                 fill
+                unoptimized
                 className="object-contain p-1"
                 sizes="80px"
               />
@@ -184,14 +194,27 @@ export function ProductGallery({ images, productName, isSold = false }: ProductG
         className="relative flex-1 aspect-square bg-slate-50/80 rounded-3xl overflow-hidden group cursor-zoom-in border border-slate-200/80 flex items-center justify-center shadow-xs"
         onClick={() => setLightboxOpen(true)}
       >
-        <Image
-          src={imageUrls[activeIndex]}
-          alt={productName}
-          fill
-          priority
-          className="object-contain p-3 sm:p-5 transition-transform duration-300 group-hover:scale-[1.03]"
-          sizes="(max-width: 768px) 100vw, 50vw"
-        />
+        {!failedIndices.has(activeIndex) ? (
+          <Image
+            src={imageUrls[activeIndex]}
+            alt={productName}
+            fill
+            unoptimized
+            priority
+            className="object-contain p-3 sm:p-5 transition-transform duration-300 group-hover:scale-[1.03]"
+            sizes="(max-width: 768px) 100vw, 50vw"
+            onError={() =>
+              setFailedIndices((prev) => new Set(prev).add(activeIndex))
+            }
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center text-slate-300 p-6 text-center">
+            <svg className="w-16 h-16 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span className="text-xs font-medium text-slate-400">Image unavailable</span>
+          </div>
+        )}
 
         {/* Hover / Click to zoom hint badge */}
         <div className="absolute bottom-3 right-3 bg-white/90 backdrop-blur-xs px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-700 shadow-sm border border-slate-200/60 opacity-80 group-hover:opacity-100 transition-opacity flex items-center gap-1.5 pointer-events-none">

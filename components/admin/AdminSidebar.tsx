@@ -21,6 +21,7 @@ import {
   MessageSquare,
   SearchCheck,
   Headphones,
+  DownloadCloud,
 } from 'lucide-react'
 import { adminSignOut } from '@/lib/actions/admin-auth'
 import { isAdminRole, portalRoleLabel } from '@/lib/utils/admin-roles'
@@ -32,6 +33,7 @@ const navItems = [
   { href: '/admin/dashboard',      label: 'Dashboard',        icon: LayoutDashboard },
   { href: '/admin/sellers',        label: 'Sellers',          icon: Users },
   { href: '/admin/products',       label: 'Products',         icon: Package },
+  { href: '/admin/jiji-import',    label: 'Jiji Product Import', icon: DownloadCloud },
   { href: '/admin/orders',         label: 'Orders',           icon: ShoppingCart },
   { href: '/admin/support',        label: 'Support Desk',     icon: Headphones },
   { href: '/admin/requests',       label: 'Buyer Requests',   icon: SearchCheck },
@@ -148,7 +150,7 @@ export function AdminSidebar({
   const bottomNavItems = isAdmin ? adminOnlyNavItems : []
   const visibleNavItems = isAdmin
     ? navItems
-    : navItems.filter((item) => item.href !== '/admin/disputes')
+    : navItems.filter((item) => item.href !== '/admin/disputes' && item.href !== '/admin/jiji-import')
 
   const navPadding = isCollapsed ? '0.5rem 0.75rem' : '0.5rem 1rem'
   const footerPadding = isCollapsed ? '1rem 0.75rem' : '1rem'

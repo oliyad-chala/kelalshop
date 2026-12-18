@@ -493,6 +493,7 @@ export async function adminDeleteProduct(productId: string) {
   })
 
   revalidatePath('/admin/products')
+  revalidatePath(`/products/${productId}`)
   revalidatePath('/dashboard/listings')
   revalidatePath('/')
 }
@@ -543,6 +544,16 @@ export async function adminUpdateProduct(
   const isAvailableRaw = formData.get('is_available')
   const is_available = isAvailableRaw !== null ? isAvailableRaw === 'true' : undefined
 
+  const hasExternalSellerName = formData.has('external_seller_name')
+  const externalSellerName = hasExternalSellerName
+    ? String(formData.get('external_seller_name') || '').trim().slice(0, 120) || null
+    : undefined
+
+  const hasContactPhone = formData.has('contact_phone')
+  const contactPhone = hasContactPhone
+    ? String(formData.get('contact_phone') || '').trim().slice(0, 40) || null
+    : undefined
+
   // Update product details
   const { error: updateError } = await admin
     .from('products')
@@ -555,6 +566,8 @@ export async function adminUpdateProduct(
       location: location?.trim() || null,
       attributes,
       ...(is_available !== undefined ? { is_available } : {}),
+      ...(hasExternalSellerName ? { external_seller_name: externalSellerName } : {}),
+      ...(hasContactPhone ? { contact_phone: contactPhone } : {}),
       updated_at: new Date().toISOString()
     } as any)
     .eq('id', productId)
@@ -569,10 +582,44 @@ export async function adminUpdateProduct(
   }
 
   revalidatePath('/admin/products')
+  revalidatePath(`/products/${productId}`)
   revalidatePath('/dashboard/listings')
   revalidatePath('/')
 
   return { success: 'Product updated successfully.' }
+}
+
+export async function adminUpdateProductSellerContact(
+  productId: string,
+  _prevState: any,
+  formData: FormData
+) {
+  const { adminClient: admin } = await requireStaffOrAdmin()
+
+  const externalSellerName =
+    String(formData.get('external_seller_name') || '').trim().slice(0, 120) || null
+  const contactPhone =
+    String(formData.get('contact_phone') || '').trim().slice(0, 40) || null
+
+  const { error } = await admin
+    .from('products')
+    .update({
+      external_seller_name: externalSellerName,
+      contact_phone: contactPhone,
+      updated_at: new Date().toISOString(),
+    } as any)
+    .eq('id', productId)
+
+  if (error) {
+    return { error: error.message }
+  }
+
+  revalidatePath('/admin/products')
+  revalidatePath(`/admin/products/${productId}/edit`)
+  revalidatePath(`/products/${productId}`)
+  revalidatePath('/')
+
+  return { success: 'Seller name & contact phone saved.' }
 }
 
 export async function adminApproveProduct(productId: string) {
@@ -607,6 +654,7 @@ export async function adminApproveProduct(productId: string) {
   })
 
   revalidatePath('/admin/products')
+  revalidatePath(`/products/${productId}`)
   revalidatePath('/dashboard/listings')
   revalidatePath('/')
 }
@@ -642,6 +690,7 @@ export async function adminRejectProduct(productId: string, reason: string) {
     reason,
   }, { idempotencyKey: `product-rejected-${productId}` })
   revalidatePath('/admin/products')
+  revalidatePath(`/products/${productId}`)
   revalidatePath('/dashboard/listings')
   revalidatePath('/')
 }

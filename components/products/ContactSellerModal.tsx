@@ -29,6 +29,7 @@ interface ContactSellerModalProps {
   }
   isSold?: boolean
   currentUserId?: string | null
+  isExternalSeller?: boolean
 }
 
 function formatPhoneDisplay(rawPhone: string): string {
@@ -70,6 +71,7 @@ export function ContactSellerModal({
   product,
   isSold,
   currentUserId,
+  isExternalSeller = false,
 }: ContactSellerModalProps) {
   const [copied, setCopied] = useState(false)
   const [isReviewOpen, setIsReviewOpen] = useState(false)
@@ -226,13 +228,15 @@ export function ContactSellerModal({
                   <span className="text-base font-bold text-navy-950 truncate">
                     {seller.name || 'Verified Shopper'}
                   </span>
-                  <ShopperBadge 
-                    status={(seller.verificationStatus as any) || 'verified'} 
-                    showText={false} 
-                  />
+                  {!isExternalSeller && (
+                    <ShopperBadge 
+                      status={(seller.verificationStatus as any) || 'verified'} 
+                      showText={false} 
+                    />
+                  )}
                 </div>
                 <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
-                  <span>Direct Seller</span>
+                  <span>{isExternalSeller ? 'External Seller' : 'Direct Seller'}</span>
                   {location && (
                     <>
                       <span>•</span>
@@ -325,30 +329,34 @@ export function ContactSellerModal({
                   No phone number listed
                 </div>
                 <p className="text-xs text-slate-600 max-w-xs mx-auto">
-                  This seller has not published their phone number yet. You can chat with them directly on KelalShop.
+                  {isExternalSeller
+                    ? 'A contact phone number has not been added for this external seller yet.'
+                    : 'This seller has not published their phone number yet. You can chat with them directly on KelalShop.'}
                 </p>
               </div>
             )}
 
             {/* Internal Chat Option */}
-            <Link
-              href={
-                currentUserId
-                  ? `/dashboard/chat/dm/${seller.id || 'mock'}`
-                  : `/auth/login?redirectTo=${encodeURIComponent(`/products/${product.id}`)}`
-              }
-              onClick={() => {
-                logInquiry('chat')
-                onClose()
-              }}
-              className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200/80 transition-colors"
-            >
-              <MessageSquare className="w-4 h-4 text-slate-500" />
-              <span>Send Message on KelalShop</span>
-            </Link>
+            {!isExternalSeller && (
+              <Link
+                href={
+                  currentUserId
+                    ? `/dashboard/chat/dm/${seller.id || 'mock'}`
+                    : `/auth/login?redirectTo=${encodeURIComponent(`/products/${product.id}`)}`
+                }
+                onClick={() => {
+                  logInquiry('chat')
+                  onClose()
+                }}
+                className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-xl text-sm font-bold text-slate-700 bg-slate-100 hover:bg-slate-200/80 transition-colors"
+              >
+                <MessageSquare className="w-4 h-4 text-slate-500" />
+                <span>Send Message on KelalShop</span>
+              </Link>
+            )}
 
             {/* Rate Seller Option if buyer already bought */}
-            {seller.id && seller.id !== currentUserId && (
+            {!isExternalSeller && seller.id && seller.id !== currentUserId && (
               <button
                 type="button"
                 onClick={() => setIsReviewOpen(true)}
@@ -370,7 +378,7 @@ export function ContactSellerModal({
         </div>
       </div>
 
-      {seller.id && (
+      {!isExternalSeller && seller.id && (
         <ReviewShopperModal
           isOpen={isReviewOpen}
           onClose={() => setIsReviewOpen(false)}
