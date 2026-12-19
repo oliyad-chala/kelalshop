@@ -1,6 +1,6 @@
 'use server'
 
-import { createAdminClient } from '@/lib/supabase/admin'
+import { createAdminClient, findAuthUserByEmail } from '@/lib/supabase/admin'
 import { generateDeviceFingerprint } from '@/lib/utils/security'
 import { queueEmail } from '@/lib/email/queue'
 import { buildOtpEmail, buildWelcomeEmail } from '@/lib/email/templates'
@@ -11,9 +11,10 @@ import crypto from 'crypto'
  * Verifies the 6-digit email OTP.
  * On success, confirms the user in Supabase auth and deletes the OTP.
  */
-export async function verifyEmailOtp(email: string, otpCode: string): Promise<ActionState> {
+export async function verifyEmailOtp(rawEmail: string, otpCode: string): Promise<ActionState> {
   const adminClient = createAdminClient()
   const { fingerprint, ip, userAgent } = await generateDeviceFingerprint()
+  const email = rawEmail?.trim().toLowerCase()
 
   if (!email || !otpCode || otpCode.trim().length !== 6) {
     return { error: 'Invalid verification details.' }
@@ -83,13 +84,12 @@ export async function verifyEmailOtp(email: string, otpCode: string): Promise<Ac
     return { error: `Incorrect code. ${5 - newAttempts} attempt(s) remaining.` }
   }
 
-  // 5. Success! Get user by email to confirm their account
-  const { data: userData, error: userError } = await adminClient.auth.admin.listUsers()
-  if (userError || !userData?.users) {
+  // 5. Success! Get user by email across all auth pages to confirm their account
+  const { user, error: userError } = await findAuthUserByEmail(adminClient, email)
+  if (userError) {
     return { error: 'Failed to retrieve user accounts.' }
   }
 
-  const user = userData.users.find(u => u.email?.toLowerCase() === email.toLowerCase())
   if (!user) {
     return { error: 'User account not found.' }
   }
@@ -140,8 +140,9 @@ export async function verifyEmailOtp(email: string, otpCode: string): Promise<Ac
 /**
  * Resends the verification OTP after enforcing a 60-second cooldown.
  */
-export async function resendEmailOtp(email: string): Promise<ActionState> {
+export async function resendEmailOtp(rawEmail: string): Promise<ActionState> {
   const adminClient = createAdminClient()
+  const email = rawEmail?.trim().toLowerCase()
 
   if (!email) {
     return { error: 'Email address is required.' }

@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { createAdminClient, findAuthUserByEmail } from '@/lib/supabase/admin'
 import { generateDeviceFingerprint, checkRateLimit } from '@/lib/utils/security'
 import { isDisposableEmail } from '@/lib/utils/email'
 import { logUserAction } from '@/lib/actions/activity-log'
@@ -79,7 +79,7 @@ export async function signUp(
   _prevState: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const email    = (formData.get('email')            as string)?.trim()
+  const email    = (formData.get('email')            as string)?.trim().toLowerCase()
   const password = (formData.get('password')         as string) ?? ''
   const confirmPassword = (formData.get('confirm_password') as string) ?? ''
   const fullName = (formData.get('full_name')        as string)?.trim()
@@ -363,9 +363,8 @@ export async function resetPassword(
   _prevState: ActionState,
   formData: FormData
 ): Promise<ActionState> {
-  const supabase = await createClient()
   const adminClient = createAdminClient()
-  const email = (formData.get('email') as string)?.trim()
+  const email = (formData.get('email') as string)?.trim().toLowerCase()
 
   if (!email) {
     return { error: 'Email is required.' }
@@ -378,15 +377,11 @@ export async function resetPassword(
     return { error: 'Too many reset requests. Please try again later.' }
   }
 
-  // Check if user exists
-  let user;
-  try {
-    const { data: userData, error: userError } = await adminClient.auth.admin.listUsers()
-    if (!userError && userData?.users) {
-      user = userData.users.find(u => u.email?.toLowerCase() === email.toLowerCase())
-    }
-  } catch (err) {
-    console.error('[Reset Password] Network error fetching users:', err)
+  // Check if user exists across all auth pages
+  const { user, error: userError } = await findAuthUserByEmail(adminClient, email)
+  if (userError) {
+    console.error('[Reset Password] Error looking up user:', userError)
+    return { error: 'Unable to look up account right now. Please try again later.' }
   }
   
   if (!user) {
@@ -415,21 +410,26 @@ export async function resetPassword(
 
   // Send email
   const emailData = buildForgotPasswordEmail(otp)
-  await queueEmail('password-reset', {
+  const emailResult = await queueEmail('password-reset', {
     to: email,
     subject: emailData.subject,
     html: emailData.html,
     text: emailData.text
-  }, `password-reset-${email}-${Date.now()}`).catch(console.error)
+  }, `password-reset-${email}-${Date.now()}`)
+
+  if (!emailResult.sent) {
+    console.error('[Reset Password] Failed to send reset email:', emailResult.error)
+    return { error: 'Failed to send reset email. Please try again in a moment.' }
+  }
 
   return { success: 'Check your inbox — we sent you a verification code.', email }
 }
 
 export async function verifyPasswordResetOtp(email: string, otpCode: string): Promise<ActionState> {
   const adminClient = createAdminClient()
-  const { ip, userAgent } = await generateDeviceFingerprint()
+  const normalizedEmail = email?.trim().toLowerCase()
 
-  if (!email || !otpCode || otpCode.trim().length !== 6) {
+  if (!normalizedEmail || !otpCode || otpCode.trim().length !== 6) {
     return { error: 'Invalid verification details.' }
   }
 
@@ -437,7 +437,7 @@ export async function verifyPasswordResetOtp(email: string, otpCode: string): Pr
   const { data: record, error: fetchError } = await adminClient
     .from('email_verifications')
     .select('*')
-    .eq('email', email)
+    .eq('email', normalizedEmail)
     .maybeSingle()
 
   if (fetchError || !record) {
@@ -462,7 +462,7 @@ export async function verifyPasswordResetOtp(email: string, otpCode: string): Pr
     await adminClient
       .from('email_verifications')
       .update({ attempts: newAttempts })
-      .eq('email', email)
+      .eq('email', normalizedEmail)
 
     if (newAttempts >= 5) {
       return { error: 'Maximum attempts reached. Please request a new code.' }
@@ -481,7 +481,7 @@ export async function confirmPasswordWithOtp(
 ): Promise<ActionState> {
   const adminClient = createAdminClient()
   
-  const email = formData.get('email') as string
+  const email = (formData.get('email') as string)?.trim().toLowerCase()
   const otpCode = formData.get('otp') as string
   const password = formData.get('password') as string
   const confirmPassword = formData.get('confirm_password') as string
@@ -517,9 +517,8 @@ export async function confirmPasswordWithOtp(
     return { error: 'Invalid verification code.' }
   }
 
-  // OTP is valid. Now find the user and update their password
-  const { data: userData, error: userError } = await adminClient.auth.admin.listUsers()
-  const user = userData?.users?.find(u => u.email?.toLowerCase() === email.toLowerCase())
+  // OTP is valid. Now find the user across all pages and update their password
+  const { user, error: userError } = await findAuthUserByEmail(adminClient, email)
 
   if (!user || userError) {
     return { error: 'User account not found.' }
